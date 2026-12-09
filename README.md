@@ -1,2 +1,23 @@
-# vpn-assessment-methodology
-structured assessment methodology for ssl and ipsec vpn gateways covering fingerprinting, cve triage and authentication testing
+# VPN Assessment Methodology
+
+External VPN gateways are the most productive attack surface we test, full stop. They are internet-reachable, they run complex pre-auth code, they are patched irregularly, and they hold sessions to the entire internal network. This methodology exists because VPN testing done badly - nmap plus a CVE script and a paragraph of output - produces false confidence in both directions, and because the appliance class punishes improvisation with outages.
+
+## Fingerprinting before anything else
+
+Version identification comes first and it comes from passive sources wherever possible. Check the login page assets and JS bundles, response headers, the behavior of known paths (Fortinet's `/remote/info`, Ivanti's version-revealing endpoints, the GlobalProtect portal handshake, ASA's anyconnect client XML), and Shodan/Censys history for the client's IP range before you send a single crafted request. The reason is simple: every vendor maintains a pre-auth CVE history, and your CVE triage is only as good as your version data. A wrong fingerprint sends you testing CVE-2023-XXXX against a patched host (wasted effort, noisy payloads in their WAF logs) or worse, declaring a patched host vulnerable because your version inference was from 2019. Record the appliance model, serial if visible, firmware build and the evidence source in a standing table - the diff against last quarter's table is one of the most useful artifacts we hand telco clients.
+
+## CVE triage with restraint
+
+The 2019-2026 history of this appliance class is brutal: Ivanti Connect Secure path traversals and the 2024 wall of auth-bypass CVEs, FortiOS SSL-VPN heap overflows and the CVE-2022-40684 auth bypass, Citrix Bleed and its successors, Pulse's file-read classics, GlobalProtect command injection chains, ASA's history through CVE-2023-20269 style session abuse. The temptation is to throw exploits at everything. The discipline is: version- confident, exploit-code-reviewed, restore-procedure-confirmed. I do not run exploit code against a VPN gateway until I have (a) written confirmation of the restore/backup procedure and who executes it, (b) a named client contact reachable during the test window, and (c) the exploit reviewed line by line for what it touches. A brick on a remote-access gateway at a telco is an engagement-ending event and possibly a contractual one; I have watched a colleague's PoC for a heap corruption hang a pair of gateways for forty minutes while the client's entire remote workforce sat idle, and that exercise taught the whole team more about ROE than any document.
+
+Safe pre-auth checks come first regardless: config disclosure paths, the classic arbitrary-file-read family (which frequently yields session cookies and credentials without touching process state), session-token entropy and lifecycle, and MFA enforcement at each authentication path - many estates have MFA on the portal but not on the legacy clientless path or not on the API endpoint the mobile app uses.
+
+## Authentication and post-gateway testing
+
+Credential testing against VPN endpoints follows hard lockout rules: designated test accounts only, spray paced below the lockout threshold with the threshold confirmed in writing, and no password spraying against AD-backed portals during business hours when lockout cascades hit the helpdesk. Post-authentication, the real assessment begins: what does the tunnel actually see? Split-tunnel DNS leakage (does the client resolver handle internal names, and what happens with split DNS for split-tunnel users), routing breadth from the tunnel IP, and whether the tunnel is a full route into flat internal space or genuinely scoped. On telco estates, map whether the same gateway fronts both the corporate remote-access pool and the vendor/maintenance access pool, because vendor-access-with- domain-credentials is how a stolen laptop becomes a core-network session.
+
+## Reporting the appliance properly
+
+Structure findings by exploitation distance: pre-auth unauthenticated, pre-auth with info leak, post-auth, then configuration hygiene. Correlate every version finding to the vendor PSIRT advisory and a CVSS v4.0 score, and state the exposure window - "firmware released 14 months ago, not applied" reads very differently from "patch released Tuesday". Anchor hardening recommendations to the vendor's own guides (Cisco, Fortinet, Palo Alto, Ivanti all publish lockdown configs) so the client is arguing with their vendor, not with you. MITRE T1190 covers the exploit-public-facing-application framing.
+
+Scope and authorization. VPN appliance testing requires explicit written scope naming the gateways, an agreed maintenance window for anything beyond passive fingerprinting, confirmation of backup and restore procedures, and lockout-safe credential rules agreed with identity management in advance.
