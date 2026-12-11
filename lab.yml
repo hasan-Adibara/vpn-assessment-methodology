@@ -1,0 +1,34 @@
+# VPN assessment lab -- fingerprint + triage drill, ~20 minutes.
+# Offline for the matrix builder. The optional container gives you a legal
+# target to fingerprint: an OpenVPN Access Server you own. Never point
+# scanning at appliances you are not authorized to touch.
+#
+# SETUP:
+#   1. python v5-poc\vpn-assessment-methodology-poc.py --selftest
+#   2. Build your fleet inventory (authorized estate or lab only):
+#        nmap -sV --version-all -p 443,4443 <gateway-list> -oA vpn-fleet
+#      Paste the banners into FLEET in the POC and re-run.
+#   3. Optional lab appliance:
+#        docker compose up -d        (OpenVPN AS on 443, admin on 943)
+#        # fingerprint it, add to FLEET, watch the matrix classify it
+#
+# DRILL (README vocabulary -> tool fields):
+#   fingerprinting first   -> banner rows (vendor/product/build)
+#   CVE triage restraint   -> PASSIVE-FIRST flags, zero PoCs by default
+#   fleet floor            -> FLOOR line: the min supported build decides
+#                             what gets checked on every gateway
+#   EoL finding class      -> [RETIRE] rows
+#
+# WHAT THIS LAB TEACHES: the assessment artifact is the ranked, restrained
+# test plan -- version-confident, exploit-code-reviewed, client-coordinated
+# -- not a stack of exploit output.
+services:
+  openvpn-as:
+    image: openvpn/openvpn-as:latest
+    container_name: vpn-lab-oas
+    ports:
+      - "943:943"
+      - "9443:9443"
+      - "1194:1194/udp"
+    cap_add:
+      - NET_ADMIN
